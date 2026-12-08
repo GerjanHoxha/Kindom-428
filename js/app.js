@@ -237,7 +237,7 @@ let unlocked=!!TOKEN&&Number(TOKEN.split('.')[0])>Date.now();
 const gate=()=>{$('#plogin').hidden=unlocked;$('#pmain').hidden=!unlocked;if(unlocked)openTab(tab);else setTimeout(()=>$('#lu').focus(),50)};
 $('#plogin').addEventListener('submit',async e=>{e.preventDefault();
   const btn=$('#plogin button[type=submit]');btn.disabled=true;$('#lerr').textContent='Checking…';
-  try{const r=await api('/login',{method:'POST',json:{u:$('#lu').value.trim(),p:$('#lp').value}});
+  try{const r=await api('/login',{method:'POST',json:{u:$('#lu').value.trim(),p:$('#lp').value.trim()}});
     TOKEN=r.token;try{sessionStorage.setItem('k428tok',TOKEN)}catch(err){}unlocked=true;$('#lp').value='';$('#lerr').textContent='';gate();
   }catch(err){$('#lerr').textContent=err.message||'Could not sign in.';$('#lp').value='';$('#lp').focus()}
   btn.disabled=false;
