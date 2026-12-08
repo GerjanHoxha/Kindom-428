@@ -38,7 +38,7 @@ const D={
   {at:'2026-12-27T12:00',title:'Season rewards and migration window',text:'Rewards paid out; migration opens for new players.'}
  ],
  mig:{pw:40,kp:5,hl:25,open:true},
- video:{url:''},
+ video:{url:'',songs:[]},
  rules:[
   {t:'No attacks inside 428 outside KvK',d:'Zeroing, hitting farms or burning cities of other 428 players is forbidden.'},
   {t:'Respect alliance territory',d:'Build and gather only in your own alliance zone or open land.'},
@@ -60,4 +60,4 @@ const num=v=>Number(v||0).toLocaleString('en-US');
 const short=v=>v>=1e9?(v/1e9).toFixed(2)+'B':(v/1e6).toFixed(1)+'M';
 const N=v=>{const x=Number(v);return isFinite(x)&&x>=0?x:0};
 const S=v=>v==null?'':String(v).slice(0,600);
-const PH='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480"><rect width="360" height="480" fill="#0c0d13"/><path d="M180 120c-40 0-62 28-62 62 0 24 12 40 26 48v34h72v-34c14-8 26-24 26-48 0-34-22-62-62-62z" fill="#1b2a55"/><path d="M90 420c6-70 44-110 90-110s84 40 90 110z" fill="#1b2a55"/></svg>');
+const PH='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480"><rect width="360" height="480" fill="#0c0d13"/><path d="M180 120c-40 0-62 28-62 62 0 24 12 40 26 48v34h72v-34c14-8 26-24 26-48 0-34-22-62-62-62z" fill="#3a0d12"/><path d="M90 420c6-70 44-110 90-110s84 40 90 110z" fill="#1b2a55"/></svg>');

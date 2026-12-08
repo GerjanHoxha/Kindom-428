@@ -71,17 +71,21 @@ function sniff(bytes) {
   if (b[0] === 0x89 && at(1, 'PNG')) return 'image/png';
   if (at(0, 'GIF8')) return 'image/gif';
   if (at(0, 'RIFF') && at(8, 'WEBP')) return 'image/webp';
-  if (at(4, 'ftyp')) return 'video/mp4';
+  if (at(4, 'ftyp')) return at(8, 'M4A ') || at(8, 'M4B ') ? 'audio/mp4' : 'video/mp4';
   if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'video/webm';
+  if (at(0, 'ID3') || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return 'audio/mpeg';
+  if (at(0, 'OggS')) return 'audio/ogg';
+  if (at(0, 'RIFF') && at(8, 'WAVE')) return 'audio/wav';
+  if (at(0, 'fLaC')) return 'audio/flac';
   return '';
 }
 async function storeFile(env, file, allowVideo) {
   if (!file || typeof file.arrayBuffer !== 'function') throw new Error('No file was sent.');
   const bytes = await file.arrayBuffer();
   const type = sniff(bytes);
-  const isVideo = type.startsWith('video/');
-  if (!type || (isVideo && !allowVideo)) throw new Error(allowVideo ? 'Use a JPG, PNG, WEBP, GIF, MP4 or WEBM file.' : 'Use a JPG or PNG screenshot.');
-  if (bytes.byteLength > (isVideo ? MAX_VIDEO : MAX_IMAGE)) throw new Error(isVideo ? 'The video must be under 24 MB.' : 'The picture must be under 5 MB.');
+  const isVideo = type.startsWith('video/') || type.startsWith('audio/');
+  if (!type || (isVideo && !allowVideo)) throw new Error(allowVideo ? 'Use a JPG, PNG, WEBP, GIF, MP4, WEBM, MP3, M4A, OGG or WAV file.' : 'Use a JPG or PNG screenshot.');
+  if (bytes.byteLength > (isVideo ? MAX_VIDEO : MAX_IMAGE)) throw new Error(isVideo ? 'The video or song must be under 24 MB.' : 'The picture must be under 5 MB.');
   const id = rid(12);
   await env.K428.put('file:' + id, bytes, { metadata: { type } });
   return '/api/file/' + id;
@@ -107,7 +111,18 @@ export async function onRequest(context) {
     if (area === 'file' && M === 'GET' && id) {
       const { value, metadata } = await env.K428.getWithMetadata('file:' + id, 'arrayBuffer');
       if (!value) return new Response('Not found', { status: 404, headers: ch });
-      return new Response(value, { headers: { 'Content-Type': (metadata && metadata.type) || 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', ...ch } });
+      const head = { 'Content-Type': (metadata && metadata.type) || 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', ...ch };
+      // byte ranges: iPhone and iPad Safari only play video and audio when the server answers these
+      const size = value.byteLength;
+      const r = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range') || '');
+      if (r && (r[1] || r[2])) {
+        let a, z;
+        if (r[1]) { a = Number(r[1]); z = r[2] ? Math.min(Number(r[2]), size - 1) : size - 1; }
+        else { a = Math.max(0, size - Number(r[2])); z = size - 1; }
+        if (a >= size || a > z) return new Response(null, { status: 416, headers: { ...head, 'Content-Range': 'bytes */' + size } });
+        return new Response(value.slice(a, z + 1), { status: 206, headers: { ...head, 'Content-Range': `bytes ${a}-${z}/${size}` } });
+      }
+      return new Response(value, { headers: head });
     }
 
     // ---- leaders' login ----

@@ -23,7 +23,7 @@ const clean={
  news:d=>(Array.isArray(d.items)?d.items:[]).slice(0,60).map(x=>({date:S(x.date),tag:S(x.tag),title:S(x.title),text:S(x.text)})),
  events:d=>(Array.isArray(d.items)?d.items:[]).slice(0,60).map(x=>({at:S(x.at),title:S(x.title),text:S(x.text)})),
  mig:d=>({pw:N(d.pw),kp:N(d.kp),hl:N(d.hl),open:d.open!==false}),
- video:d=>({url:FILE_RE.test(d.url||'')?d.url:''}),
+ video:d=>({url:FILE_RE.test(d.url||'')?d.url:'',songs:(Array.isArray(d.songs)?d.songs:[]).filter(s=>s&&FILE_RE.test(s.u||'')).slice(0,20).map(s=>({u:s.u,n:S(s.n).slice(0,80)||'Song'}))}),
  rules:d=>(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>({t:S(x.t),d:S(x.d)})),
  pacts:d=>(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>({k:S(x.k),a:S(x.a),terms:S(x.terms),s:['ok','war','neu'].includes(x.s)?x.s:'neu'}))
 };
@@ -60,11 +60,13 @@ const renderMig=()=>{const m=D.mig;
   $('#migt').innerHTML=`<tr><td>Power</td><td>${num(m.pw)}M</td></tr><tr><td>Kill points</td><td>${num(m.kp)}M</td></tr><tr><td>Main hall level</td><td>${num(m.hl)}</td></tr><tr><td>Last KvK</td><td>Took part</td></tr>`;
   setT('#b-mig',m.open?'MIGRATION OPEN':'MIGRATION CLOSED');setT('#b-mig2',m.open?`Warriors ${m.pw}M+ welcome`:'Ask a recruiter for the next window');
 };
+let musicSync=()=>{};
 const hbg=$('#hbg');hbg.addEventListener('playing',()=>hbg.classList.add('on'));
 const renderVideo=()=>{const u=fileUrl(D.video.url);
   if(u){if(hbg.getAttribute('src')!==u){hbg.classList.remove('on');hbg.src=u}hbg.hidden=false;$('#hbgo').hidden=false;
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)hbg.pause();else hbg.play().catch(()=>{})}
   else{hbg.removeAttribute('src');hbg.hidden=true;$('#hbgo').hidden=true}
+  musicSync();
 };
 const renderRules=()=>{
   $('#rules').innerHTML=D.rules.map(r=>`<li class="glass"><b>${esc(r.t)}</b><span>${esc(r.d)}</span></li>`).join('');
@@ -132,11 +134,11 @@ $('#apf').addEventListener('submit',async e=>{e.preventDefault();
 
 // ----- leaders' panel -----
 let panelOpen=false,tab='apps';
-const TABS={apps:'Applications',members:'Players wall',kingdom:'Kingdom',players:'Players',news:'News',events:'KvK schedule',mig:'Migration',video:'Background video',rules:'Rules',pacts:'NAP pacts'};
+const TABS={apps:'Applications',members:'Players wall',kingdom:'Kingdom',players:'Players',news:'News',events:'KvK schedule',mig:'Migration',video:'Background video & music',rules:'Rules',pacts:'NAP pacts'};
 const F={
  kingdom:[['might','Kingdom might','number'],['mayhem','Mayhem full participation','number'],['king','Current King','text'],['t7','Tier VII chiefs','number'],['t8','Tier VIII chiefs','number'],['t9','Tier IX chiefs','number'],['t10','Tier X chiefs','number']],
  mig:[['pw','Minimum power (millions)','number'],['kp','Minimum kill points (millions)','number'],['hl','Minimum main hall level','number'],['open','Migration open','check']],
- video:[['url','Home page background video (loops silently behind the title)','video']],
+ video:[['url','Home page background video (loops silently behind the title)','video'],['songs','Background music (plays in order, then starts again; with no songs the kingdom march plays)','songs']],
  players:[['n','Name','text'],['t','Title (King, Queen, Earl, Lord or empty)','text'],['id','Player ID','text'],['might','Might','number'],['kp','Kill points','number'],['col','Collector level','number'],['di','Dream Island level','number'],['img','Hero photo','photo']],
  news:[['date','Date','date'],['tag','Category','text'],['title','Headline','text'],['text','Story','area']],
  events:[['at','Date and time (UTC)','datetime-local'],['title','Event','text'],['text','Details','area']],
@@ -151,6 +153,7 @@ const field=(f,v,i)=>{const [k,l,type]=f,id=`f-${k}-${i??'x'}`;
   if(type==='area')return `<label class="pf wide" for="${id}">${esc(l)}<textarea id="${id}" data-k="${k}" rows="2">${esc(v)}</textarea></label>`;
   if(type==='status')return `<label class="pf" for="${id}">${esc(l)}<select id="${id}" data-k="${k}">${[['ok','Active'],['war','At war'],['neu','Pending']].map(([a,b])=>`<option value="${a}" ${v===a?'selected':''}>${b}</option>`).join('')}</select></label>`;
   if(type==='video')return `<div class="pf wide">${esc(l)}<input type="hidden" data-k="${k}" value="${esc(v)}"><span style="color:var(--white)">${v?'A video is uploaded.':'No video uploaded yet.'}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="bs2 up">Upload video (MP4)<input type="file" accept="video/mp4,video/webm,video/*" data-upv="1" hidden></label>${v?'<button type="button" class="pmini del" data-clrv="1">Remove video</button>':''}</div></div>`;
+  if(type==='songs'){const l2=Array.isArray(v)?v:[];return `<div class="pf wide">${esc(l)}<div class="songs">${l2.length?l2.map((s,j)=>`<div class="song"><span aria-hidden="true">♪</span><b>${j+1}. ${esc(s.n)}</b><button type="button" class="pmini" data-smv="-1" data-si="${j}" aria-label="Move up">↑</button><button type="button" class="pmini" data-smv="1" data-si="${j}" aria-label="Move down">↓</button><button type="button" class="pmini del" data-sdel="${j}">Remove</button></div>`).join(''):'<span style="color:var(--white)">No songs uploaded yet. The kingdom march plays.</span>'}</div><div><label class="bs2 up">Upload songs (MP3, M4A, OGG, WAV)<input type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" data-ups="1" multiple hidden></label></div></div>`}
   if(type==='photo')return `<div class="pf photo"><img src="${esc(pic({img:v}))}" alt=""><input type="hidden" data-k="${k}" value="${esc(v)}"><label class="bs2 up">Upload hero<input type="file" accept="image/*" data-up="${i}" hidden></label></div>`;
   return `<label class="pf" for="${id}">${esc(l)}<input id="${id}" type="${type}" data-k="${k}" value="${esc(v)}" ${type==='number'?'min="0" step="any"':''}></label>`;
 };
@@ -204,6 +207,8 @@ $('#pbody').addEventListener('click',async e=>{const t=e.target;
       try{await api('/apps/'+encodeURIComponent(a.key),{method:'DELETE'});APPS=APPS.filter(x=>x.key!==a.key);renderApps();$('#pmsg').textContent='Application deleted.'}catch(err){if(!authFail(err))$('#pmsg').textContent=err.message}}
     return}
   if(t.dataset.clrv){collect();draft.url='';rerender();$('#pmsg').textContent='Video removed. Press Save to publish.'}
+  else if(t.dataset.sdel!=null){collect();draft.songs.splice(+t.dataset.sdel,1);rerender();$('#pmsg').textContent='Song removed. Press Save to publish.'}
+  else if(t.dataset.smv){collect();const i=+t.dataset.si,j=i+ +t.dataset.smv,s=draft.songs;if(j>=0&&j<s.length){[s[i],s[j]]=[s[j],s[i]];rerender()}}
   else if(t.id==='padd'){collect();draft.push({...blank[tab]});rerender()}
   else if(t.dataset.del!=null){collect();draft.splice(+t.dataset.del,1);rerender()}
   else if(t.dataset.mv){collect();const i=+t.dataset.i,j=i+ +t.dataset.mv;if(j>=0&&j<draft.length){[draft[i],draft[j]]=[draft[j],draft[i]];rerender()}}
@@ -215,6 +220,15 @@ $('#pbody').addEventListener('change',async e=>{const t=e.target;
     $('#pmsg').textContent='Uploading video… this can take a while.';
     try{const url=await upload(t.files[0]);collect();draft.url=url;rerender();$('#pmsg').textContent='Video uploaded. Press Save to publish it.';
     }catch(err){if(!authFail(err))$('#pmsg').textContent=err.message||'Upload failed. Try a shorter MP4 video.'}
+    return}
+  if(t.dataset.ups&&t.files.length){const files=[...t.files];
+    if(files.some(f=>f.size>24e6)){$('#pmsg').textContent='Each song must be under 24 MB.';return}
+    if(draft.songs.length+files.length>20){$('#pmsg').textContent='Up to 20 songs. Remove some first.';return}
+    let n=0;
+    for(const f of files){$('#pmsg').textContent=`Uploading song ${++n} of ${files.length}… this can take a while.`;
+      try{const url=await upload(f);collect();draft.songs.push({u:url,n:f.name.replace(/\.[^.]+$/,'').slice(0,80)||'Song'});rerender()}
+      catch(err){if(!authFail(err))$('#pmsg').textContent=(err.message||'Upload failed.')+' ('+f.name+')';return}}
+    $('#pmsg').textContent=(files.length>1?'Songs':'Song')+' uploaded. Press Save to publish.';
     return}
   if(t.dataset.up==null||!t.files[0])return;
   const i=+t.dataset.up;$('#pmsg').textContent='Uploading photo…';
@@ -253,8 +267,9 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&panelOpen)showPanel(false)})
 // kingdom song: original synthesized Viking march (drums, horn, drone, choir)
 {
 
-let ac=null,master=null,verb=null,timer=null,on=false,nextBar=0,bar=0;
-let muted=false;
+// son: the synthesized march is playing; on: any music is playing; muted: the visitor paused it (remembered)
+let ac=null,master=null,verb=null,timer=null,son=false,on=false,nextBar=0,bar=0;
+let muted=lsGet('k428music')==='off';
 const BPM=72,BEAT=60/BPM,BARLEN=BEAT*4;
 const hz=m=>440*2**((m-69)/12);
 // D minor: chords per bar (root midi) and horn melody (midi, beat start, beats)
@@ -311,26 +326,43 @@ const schedule=()=>{
     nextBar+=BARLEN;bar++;
   }
 };
-const start=()=>{
-  if(on||muted)return;
+const synthStart=()=>{
   try{
     if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();
       master=ac.createGain();master.gain.value=0;master.connect(ac.destination);
       verb=mkVerb();const vg=ac.createGain();vg.gain.value=.5;verb.connect(vg);vg.connect(master);drone()}
     const p=ac.resume();
-    const go=()=>{if(ac.state!=='running')return;on=true;
+    const go=()=>{if(!on||son||list.length)return;if(ac.state!=='running'){on=false;ui();return}son=true;
       master.gain.cancelScheduledValues(ac.currentTime);master.gain.setValueAtTime(master.gain.value,ac.currentTime);master.gain.linearRampToValueAtTime(.55,ac.currentTime+3);
-      if(!nextBar)nextBar=ac.currentTime+.1;schedule();timer=setInterval(schedule,100);ui()};
-    p&&p.then?p.then(go,()=>{}):go();
-  }catch(e){}
+      if(!nextBar)nextBar=ac.currentTime+.1;schedule();timer=setInterval(schedule,100)};
+    p&&p.then?p.then(go,()=>{on=false;ui()}):go();
+  }catch(e){on=false;ui()}
 };
-const stop=()=>{if(!ac||!on)return;on=false;clearInterval(timer);
+const synthStop=()=>{if(!ac||!son)return;son=false;clearInterval(timer);
   master.gain.cancelScheduledValues(ac.currentTime);master.gain.setValueAtTime(master.gain.value,ac.currentTime);master.gain.linearRampToValueAtTime(0,ac.currentTime+.8);
-  setTimeout(()=>{if(!on){ac.suspend();nextBar=0}},900);ui()};
-const ui=()=>{};
-const first=()=>start();
-['pointerdown','keydown','touchend','click','wheel','scroll'].forEach(ev=>addEventListener(ev,first,{passive:true,capture:true}));
-ui();
+  setTimeout(()=>{if(!son){ac.suspend();nextBar=0}},900)};
+// uploaded songs from the leaders' panel play in order and loop; with none, the march plays
+const aud=new Audio();aud.preload='none';aud.volume=.6;
+let list=[],idx=0,errs=0;
+aud.addEventListener('playing',()=>{errs=0});
+const load=()=>{if(list.length){aud.src=fileUrl(list[idx].u);aud.loop=list.length===1}else aud.removeAttribute('src')};
+aud.addEventListener('ended',()=>{if(list.length<2)return;idx=(idx+1)%list.length;load();aud.play().catch(()=>{})});
+aud.addEventListener('error',()=>{if(on&&list.length>1&&++errs<list.length){idx=(idx+1)%list.length;load();aud.play().catch(()=>{})}else if(on&&list.length){on=false;ui()}});
+const start=()=>{
+  if(on||muted)return;on=true;ui();
+  if(list.length){if(!aud.getAttribute('src'))load();aud.play().catch(()=>{on=false;ui()})}else synthStart();
+};
+const stop=()=>{if(!on)return;on=false;aud.pause();synthStop();ui()};
+const disc=$('#disc');
+const ui=()=>{const s=list.length?list[idx].n:'Kingdom march';disc.classList.toggle('on',on);disc.setAttribute('aria-pressed',on);
+  const lab=(on?'Pause music':'Play music')+' ('+s+')';disc.setAttribute('aria-label',lab);disc.title=lab};
+disc.addEventListener('click',()=>{if(on){muted=true;lsSet('k428music','off');stop()}else{muted=false;lsSet('k428music','on');start()}});
+musicSync=()=>{const nl=D.video.songs||[];
+  if(nl.map(s=>s.u).join()===list.map(s=>s.u).join()){list=nl;ui();return}
+  const was=on;if(was)stop();list=nl;idx=0;load();if(was)start();else ui()};
+const first=e=>{if(e.target&&e.target.closest&&e.target.closest('#disc'))return;start()};
+['pointerdown','keydown','touchend','click'].forEach(ev=>addEventListener(ev,first,{passive:true,capture:true}));
+musicSync();
 }
 
 // live kingdom age: development started 726d 04:33:23 before the 8 Dec 2026 screenshot
