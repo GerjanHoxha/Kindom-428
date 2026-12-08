@@ -1,0 +1,8 @@
+# raw player screenshots stay private; only the cropped hero portraits are published
+img/*
+!img/hero-*.jpg
+mocktest/
+splittest/
+.wrangler/
+node_modules/
+.dev.vars
