@@ -113,12 +113,20 @@ export async function onRequest(context) {
     // ---- leaders' login ----
     if (area === 'login' && M === 'POST') {
       if (!env.ADMIN_USER || !env.ADMIN_PASS) return fail('The leaders login is not set up yet.', 503, ch);
-      if (await limited(env, request, 'login', 10, 900)) return fail('Too many attempts. Try again in 15 minutes.', 429, ch);
+      // only wrong passwords count toward the lock; a correct sign-in clears the count
+      const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      const rlKey = 'rl:loginfail:' + (await sha(ip)).slice(0, 22);
+      const fails = Number(await env.K428.get(rlKey)) || 0;
+      if (fails >= 10) return fail('Too many wrong attempts. Try again in 15 minutes.', 429, ch);
       const body = await request.json().catch(() => ({}));
       // ignore stray spaces or line breaks around both values, and capitals in the username
       const okU = await same(str(body.u, 100).trim().toLowerCase(), String(env.ADMIN_USER).trim().toLowerCase(), secretOf(env));
       const okP = await same(str(body.p, 200).trim(), String(env.ADMIN_PASS).trim(), secretOf(env));
-      if (!okU || !okP) return fail('Wrong username or password.', 401, ch);
+      if (!okU || !okP) {
+        await env.K428.put(rlKey, String(fails + 1), { expirationTtl: 900 });
+        return fail('Wrong username or password.', 401, ch);
+      }
+      if (fails) await env.K428.delete(rlKey);
       return json({ token: await makeToken(env) }, 200, ch);
     }
 
