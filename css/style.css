@@ -310,3 +310,4 @@ input[type=number]:focus{border-color:var(--acc);box-shadow:0 0 10px var(--glow)
 .songs{display:grid;gap:6px;margin:6px 0}
 .song{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:6px;background:rgba(20,8,10,.6)}
 .song b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.disc[hidden]{display:none}

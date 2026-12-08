@@ -138,7 +138,7 @@ const TABS={apps:'Applications',members:'Players wall',kingdom:'Kingdom',players
 const F={
  kingdom:[['might','Kingdom might','number'],['mayhem','Mayhem full participation','number'],['king','Current King','text'],['t7','Tier VII chiefs','number'],['t8','Tier VIII chiefs','number'],['t9','Tier IX chiefs','number'],['t10','Tier X chiefs','number']],
  mig:[['pw','Minimum power (millions)','number'],['kp','Minimum kill points (millions)','number'],['hl','Minimum main hall level','number'],['open','Migration open','check']],
- video:[['url','Home page background video (loops silently behind the title)','video'],['songs','Background music (plays in order, then starts again; with no songs the kingdom march plays)','songs']],
+ video:[['url','Home page background video (loops silently behind the title)','video'],['songs','Background music (plays in order, then starts again; with no songs there is no music and the disc is hidden)','songs']],
  players:[['n','Name','text'],['t','Title (King, Queen, Earl, Lord or empty)','text'],['id','Player ID','text'],['might','Might','number'],['kp','Kill points','number'],['col','Collector level','number'],['di','Dream Island level','number'],['img','Hero photo','photo']],
  news:[['date','Date','date'],['tag','Category','text'],['title','Headline','text'],['text','Story','area']],
  events:[['at','Date and time (UTC)','datetime-local'],['title','Event','text'],['text','Details','area']],
@@ -153,7 +153,7 @@ const field=(f,v,i)=>{const [k,l,type]=f,id=`f-${k}-${i??'x'}`;
   if(type==='area')return `<label class="pf wide" for="${id}">${esc(l)}<textarea id="${id}" data-k="${k}" rows="2">${esc(v)}</textarea></label>`;
   if(type==='status')return `<label class="pf" for="${id}">${esc(l)}<select id="${id}" data-k="${k}">${[['ok','Active'],['war','At war'],['neu','Pending']].map(([a,b])=>`<option value="${a}" ${v===a?'selected':''}>${b}</option>`).join('')}</select></label>`;
   if(type==='video')return `<div class="pf wide">${esc(l)}<input type="hidden" data-k="${k}" value="${esc(v)}"><span style="color:var(--white)">${v?'A video is uploaded.':'No video uploaded yet.'}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="bs2 up">Upload video (MP4)<input type="file" accept="video/mp4,video/webm,video/*" data-upv="1" hidden></label>${v?'<button type="button" class="pmini del" data-clrv="1">Remove video</button>':''}</div></div>`;
-  if(type==='songs'){const l2=Array.isArray(v)?v:[];return `<div class="pf wide">${esc(l)}<div class="songs">${l2.length?l2.map((s,j)=>`<div class="song"><span aria-hidden="true">♪</span><b>${j+1}. ${esc(s.n)}</b><button type="button" class="pmini" data-smv="-1" data-si="${j}" aria-label="Move up">↑</button><button type="button" class="pmini" data-smv="1" data-si="${j}" aria-label="Move down">↓</button><button type="button" class="pmini del" data-sdel="${j}">Remove</button></div>`).join(''):'<span style="color:var(--white)">No songs uploaded yet. The kingdom march plays.</span>'}</div><div><label class="bs2 up">Upload songs (MP3, M4A, OGG, WAV)<input type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" data-ups="1" multiple hidden></label></div></div>`}
+  if(type==='songs'){const l2=Array.isArray(v)?v:[];return `<div class="pf wide">${esc(l)}<div class="songs">${l2.length?l2.map((s,j)=>`<div class="song"><span aria-hidden="true">♪</span><b>${j+1}. ${esc(s.n)}</b><button type="button" class="pmini" data-smv="-1" data-si="${j}" aria-label="Move up">↑</button><button type="button" class="pmini" data-smv="1" data-si="${j}" aria-label="Move down">↓</button><button type="button" class="pmini del" data-sdel="${j}">Remove</button></div>`).join(''):'<span style="color:var(--white)">No songs uploaded yet, so no music plays.</span>'}</div><div><label class="bs2 up">Upload songs (MP3, M4A, OGG, WAV)<input type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" data-ups="1" multiple hidden></label></div></div>`}
   if(type==='photo')return `<div class="pf photo"><img src="${esc(pic({img:v}))}" alt=""><input type="hidden" data-k="${k}" value="${esc(v)}"><label class="bs2 up">Upload hero<input type="file" accept="image/*" data-up="${i}" hidden></label></div>`;
   return `<label class="pf" for="${id}">${esc(l)}<input id="${id}" type="${type}" data-k="${k}" value="${esc(v)}" ${type==='number'?'min="0" step="any"':''}></label>`;
 };
@@ -264,102 +264,23 @@ $('#panel').addEventListener('click',e=>{if(e.target.id==='panel')showPanel(fals
 addEventListener('keydown',e=>{if(e.key==='Escape'&&panelOpen)showPanel(false)});
 
 
-// kingdom song: original synthesized Viking march (drums, horn, drone, choir)
+// background music: only the songs uploaded in the leaders' panel, played in order and looped
 {
-
-// son: the synthesized march is playing; on: any music is playing; muted: the visitor paused it (remembered)
-let ac=null,master=null,verb=null,timer=null,son=false,on=false,nextBar=0,bar=0;
-let muted=lsGet('k428music')==='off';
-const BPM=72,BEAT=60/BPM,BARLEN=BEAT*4;
-const hz=m=>440*2**((m-69)/12);
-// D minor: chords per bar (root midi) and horn melody (midi, beat start, beats)
-const chords=[[50,53,57],[50,53,57],[46,50,53],[48,52,55],[50,53,57],[45,49,52],[46,50,53],[45,49,52]];
-const melody=[
- [[62,0,2],[65,2,1],[64,3,1]],[[62,0,3],[57,3,1]],[[58,0,2],[60,2,2]],[[62,0,1.5],[60,1.5,.5],[57,2,2]],
- [[62,0,2],[65,2,1],[67,3,1]],[[69,0,3],[67,3,1]],[[65,0,2],[64,2,1],[62,3,1]],[[61,0,2],[62,2,2]]
-];
-const drums=[[0,1],[1.5,.6],[2,.9],[3,.5],[3.5,.7]];
-const mkVerb=()=>{const len=ac.sampleRate*3.2,b=ac.createBuffer(2,len,ac.sampleRate);
-  for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**2.6}
-  const v=ac.createConvolver();v.buffer=b;return v};
-const out=(node,wet)=>{node.connect(master);const g=ac.createGain();g.gain.value=wet;node.connect(g);g.connect(verb)};
-const drum=(t,vel)=>{
-  const o=ac.createOscillator(),g=ac.createGain();o.type='sine';
-  o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(42,t+.35);
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.9*vel,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.9);
-  o.connect(g);out(g,.35);o.start(t);o.stop(t+1);
-  const n=ac.createBufferSource(),nb=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate),d=nb.getChannelData(0);
-  for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;n.buffer=nb;
-  const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=900;const ng=ac.createGain();
-  ng.gain.setValueAtTime(.25*vel,t);ng.gain.exponentialRampToValueAtTime(.0001,t+.18);
-  n.connect(f);f.connect(ng);out(ng,.3);n.start(t);
-};
-const horn=(t,m,dur)=>{
-  const f=ac.createBiquadFilter();f.type='lowpass';f.Q.value=2;
-  f.frequency.setValueAtTime(350,t);f.frequency.linearRampToValueAtTime(1300,t+.35);f.frequency.linearRampToValueAtTime(800,t+dur);
-  const g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.16,t+.18);
-  g.gain.setValueAtTime(.16,t+dur-.12);g.gain.linearRampToValueAtTime(.0001,t+dur+.25);
-  for(const dt of[-6,6]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=hz(m);o.detune.value=dt;o.connect(f);o.start(t);o.stop(t+dur+.3)}
-  const vib=ac.createOscillator(),vg=ac.createGain();vib.frequency.value=5;vg.gain.value=4;vib.connect(vg);
-  f.connect(g);out(g,.55);vib.start(t);vib.stop(t+dur+.3);
-};
-const choir=(t,notes)=>{
-  for(const m of notes)for(const oct of[0,12]){
-    const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=hz(m+oct);o.detune.value=(Math.random()-.5)*14;
-    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(oct?.018:.03,t+1.2);g.gain.setValueAtTime(oct?.018:.03,t+BARLEN-.6);g.gain.linearRampToValueAtTime(.0001,t+BARLEN+.4);
-    o.connect(g);out(g,.7);o.start(t);o.stop(t+BARLEN+.5);
-  }
-};
-const drone=()=>{
-  const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=320;
-  const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=.07;lg.gain.value=120;lfo.connect(lg);lg.connect(f.frequency);lfo.start();
-  const g=ac.createGain();g.gain.value=.05;
-  for(const[m,dt]of[[38,-5],[38,5],[45,0]]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=hz(m);o.detune.value=dt;o.connect(f);o.start()}
-  f.connect(g);out(g,.4);
-};
-const schedule=()=>{
-  while(nextBar<ac.currentTime+.4){
-    const i=bar%8,t=nextBar,intro=bar<2;
-    for(const[b,v]of drums)drum(t+b*BEAT,intro?v*.6:v);
-    choir(t,chords[i]);
-    if(!intro)for(const[m,b,d]of melody[i])horn(t+b*BEAT,m,d*BEAT);
-    nextBar+=BARLEN;bar++;
-  }
-};
-const synthStart=()=>{
-  try{
-    if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();
-      master=ac.createGain();master.gain.value=0;master.connect(ac.destination);
-      verb=mkVerb();const vg=ac.createGain();vg.gain.value=.5;verb.connect(vg);vg.connect(master);drone()}
-    const p=ac.resume();
-    const go=()=>{if(!on||son||list.length)return;if(ac.state!=='running'){on=false;ui();return}son=true;
-      master.gain.cancelScheduledValues(ac.currentTime);master.gain.setValueAtTime(master.gain.value,ac.currentTime);master.gain.linearRampToValueAtTime(.55,ac.currentTime+3);
-      if(!nextBar)nextBar=ac.currentTime+.1;schedule();timer=setInterval(schedule,100)};
-    p&&p.then?p.then(go,()=>{on=false;ui()}):go();
-  }catch(e){on=false;ui()}
-};
-const synthStop=()=>{if(!ac||!son)return;son=false;clearInterval(timer);
-  master.gain.cancelScheduledValues(ac.currentTime);master.gain.setValueAtTime(master.gain.value,ac.currentTime);master.gain.linearRampToValueAtTime(0,ac.currentTime+.8);
-  setTimeout(()=>{if(!son){ac.suspend();nextBar=0}},900)};
-// uploaded songs from the leaders' panel play in order and loop; with none, the march plays
 const aud=new Audio();aud.preload='none';aud.volume=.6;
-let list=[],idx=0,errs=0;
-aud.addEventListener('playing',()=>{errs=0});
+const disc=$('#disc');
+let list=[],idx=0,errs=0,on=false,muted=lsGet('k428music')==='off';
 const load=()=>{if(list.length){aud.src=fileUrl(list[idx].u);aud.loop=list.length===1}else aud.removeAttribute('src')};
+const ui=()=>{disc.hidden=!list.length;disc.classList.toggle('on',on);disc.setAttribute('aria-pressed',on);
+  const lab=(on?'Pause music':'Play music')+(list.length?' ('+list[idx].n+')':'');disc.setAttribute('aria-label',lab);disc.title=lab};
+aud.addEventListener('playing',()=>{errs=0});
 aud.addEventListener('ended',()=>{if(list.length<2)return;idx=(idx+1)%list.length;load();aud.play().catch(()=>{})});
 aud.addEventListener('error',()=>{if(on&&list.length>1&&++errs<list.length){idx=(idx+1)%list.length;load();aud.play().catch(()=>{})}else if(on&&list.length){on=false;ui()}});
-const start=()=>{
-  if(on||muted)return;on=true;ui();
-  if(list.length){if(!aud.getAttribute('src'))load();aud.play().catch(()=>{on=false;ui()})}else synthStart();
-};
-const stop=()=>{if(!on)return;on=false;aud.pause();synthStop();ui()};
-const disc=$('#disc');
-const ui=()=>{const s=list.length?list[idx].n:'Kingdom march';disc.classList.toggle('on',on);disc.setAttribute('aria-pressed',on);
-  const lab=(on?'Pause music':'Play music')+' ('+s+')';disc.setAttribute('aria-label',lab);disc.title=lab};
+const start=()=>{if(on||muted||!list.length)return;on=true;ui();if(!aud.getAttribute('src'))load();aud.play().catch(()=>{on=false;ui()})};
+const stop=()=>{if(!on)return;on=false;aud.pause();ui()};
 disc.addEventListener('click',()=>{if(on){muted=true;lsSet('k428music','off');stop()}else{muted=false;lsSet('k428music','on');start()}});
 musicSync=()=>{const nl=D.video.songs||[];
   if(nl.map(s=>s.u).join()===list.map(s=>s.u).join()){list=nl;ui();return}
-  const was=on;if(was)stop();list=nl;idx=0;load();if(was)start();else ui()};
+  const was=on;stop();list=nl;idx=0;load();if(was)start();else ui()};
 const first=e=>{if(e.target&&e.target.closest&&e.target.closest('#disc'))return;start()};
 ['pointerdown','keydown','touchend','click'].forEach(ev=>addEventListener(ev,first,{passive:true,capture:true}));
 musicSync();
