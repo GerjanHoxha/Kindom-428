@@ -31,9 +31,9 @@ The Viking Rise kingdom site for Kingdom 428 and the [xLoD] alliance. The site a
    - `ADMIN_USER`: the leaders' panel username
    - `ADMIN_PASS`: the leaders' panel password (type **Secret**)
    - `SESSION_SECRET`: any long random text (type **Secret**)
-   - `ALLOWED_ORIGINS`: `https://gerjanhoxha.github.io`
+   - `ALLOWED_ORIGINS` (optional): another address allowed to use the backend, for example a GitHub Pages copy. Leave it unset to allow only the site itself.
 5. Go to **Deployments** → **Retry deployment**, so the bindings and variables take effect.
 
 The site will be live at `https://kindom-428.pages.dev`. Every push to `main` redeploys it.
 
-When the site is opened from GitHub Pages, it sends its data requests to `https://kindom-428.pages.dev/api`. If your Cloudflare project gets a different address, change `API_HOST` at the top of the backend section in `js/app.js`.
+If the site is also opened from GitHub Pages, it sends its data requests to `https://kindom-428.pages.dev/api`, which only works when that address is listed in `ALLOWED_ORIGINS`.
